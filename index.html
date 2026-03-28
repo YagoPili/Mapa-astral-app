@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horóscopo Astral</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="d-flex align-items-center justify-content-center min-vh-100">
+
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-7 col-lg-6">
+                
+                <div id="tela-consulta" class="card shadow-lg custom-card text-center">
+                    <h1 class="mb-3" style="color: #e879f9;">🔮 Mapa Astral</h1>
+                    <p class="text-light mb-4">Descubra as características do seu signo zodiacal.</p>
+
+                    <form id="form-signo">
+                        <div class="mb-4 text-start">
+                            <label for="data_nascimento" class="form-label fw-bold text-light">Insira a sua data de nascimento:</label>
+                            <input type="date" class="form-control form-control-lg" id="data_nascimento" required>
+                        </div>
+                        <button type="submit" class="btn custom-btn btn-lg w-100">Consultar Signo</button>
+                    </form>
+                </div>
+
+                <div id="tela-resultado" class="d-none">
+                    <div class="card shadow-lg custom-card text-center position-relative overflow-hidden mb-4">
+                        <div id="bg-signo" class="sign-background-overlay"></div>
+                        
+                        <div class="position-relative z-1">
+                            <h1 id="nome-signo" class="display-3 fw-bold mb-3" style="color: #e879f9;"></h1>
+                            <p id="desc-signo" class="lead mb-4 text-light font-italic fs-4"></p>
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <button id="btn-voltar" class="btn btn-outline-light btn-lg">Fazer nova consulta</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('form-signo').addEventListener('submit', async function(e) {
+            e.preventDefault(); // Impede a página de recarregar
+            
+            const dataInput = document.getElementById('data_nascimento').value;
+            if (!dataInput) return;
+
+            // Extrai o mês e o dia e transforma em um número (ex: 15 de Março vira 0315)
+            const [ano, mes, dia] = dataInput.split('-');
+            const dataUsuario = parseInt(mes + dia);
+
+            try {
+                // Lê o arquivo XML
+                const response = await fetch('signos.xml');
+                const text = await response.text();
+                const parser = new DOMParser();
+                const xml = parser.parseFromString(text, "application/xml");
+                const signos = xml.getElementsByTagName('signo');
+
+                let signoEncontrado = null;
+
+                // Percorre os signos com a mesma lógica do PHP
+                for (let i = 0; i < signos.length; i++) {
+                    const dataInicio = signos[i].getElementsByTagName('dataInicio')[0].textContent;
+                    const dataFim = signos[i].getElementsByTagName('dataFim')[0].textContent;
+                    
+                    const [diaIni, mesIni] = dataInicio.split('/');
+                    const [diaFim, mesFim] = dataFim.split('/');
+                    
+                    const inicio = parseInt(mesIni + diaIni);
+                    const fim = parseInt(mesFim + diaFim);
+
+                    if (inicio > fim) { // Lógica para Capricórnio (vira o ano)
+                        if (dataUsuario >= inicio || dataUsuario <= fim) {
+                            signoEncontrado = signos[i]; break;
+                        }
+                    } else {
+                        if (dataUsuario >= inicio && dataUsuario <= fim) {
+                            signoEncontrado = signos[i]; break;
+                        }
+                    }
+                }
+
+                if (signoEncontrado) {
+                    const nome = signoEncontrado.getElementsByTagName('signoNome')[0].textContent;
+                    const descricao = signoEncontrado.getElementsByTagName('descricao')[0].textContent;
+
+                    const mapaImagens = {
+                        'Áries': 'aries_bg.svg', 'Touro': 'touro_bg.svg', 'Gêmeos': 'gemeos_bg.svg',
+                        'Câncer': 'cancer_bg.svg', 'Leão': 'leao_bg.svg', 'Virgem': 'virgem_bg.svg',
+                        'Libra': 'libra_bg.svg', 'Escorpião': 'escorpiao_bg.svg', 'Sagitário': 'sagitario_bg.svg',
+                        'Capricórnio': 'capricornio_bg.svg', 'Aquário': 'aquario_bg.svg', 'Peixes': 'peixes_bg.svg'
+                    };
+
+                    const ficheiroImagem = mapaImagens[nome] || 'galaxy.svg';
+                    
+                    // Preenche os dados na tela
+                    document.getElementById('nome-signo').textContent = '✨ ' + nome;
+                    document.getElementById('desc-signo').textContent = '"' + descricao + '"';
+                    document.getElementById('bg-signo').style.backgroundImage = `url('assets/imgs/${ficheiroImagem}')`;
+
+                    // Esconde o formulário e mostra o resultado
+                    document.getElementById('tela-consulta').classList.add('d-none');
+                    document.getElementById('tela-resultado').classList.remove('d-none');
+                } else {
+                    alert("Signo não encontrado para esta data.");
+                }
+
+            } catch (error) {
+                console.error("Erro ao carregar o XML:", error);
+                alert("Erro ao ler os dados do horóscopo. Tente novamente.");
+            }
+        });
+
+        // Botão para voltar e fazer nova consulta
+        document.getElementById('btn-voltar').addEventListener('click', function() {
+            document.getElementById('tela-resultado').classList.add('d-none');
+            document.getElementById('tela-consulta').classList.remove('d-none');
+            document.getElementById('data_nascimento').value = '';
+        });
+    </script>
+</body>
+</html>
